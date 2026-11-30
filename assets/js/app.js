@@ -2,6 +2,7 @@ import {state,save} from './core/store.js';
 import {render,t} from './core/views.js';
 import {modal,toast} from './core/ui.js';
 import {start,stop,reset} from './core/timer.js';
+import {startOnboarding} from './onboarding.js';
 const app=document.querySelector('#app');let view='overview';
 const defaults={dark:{background:'#0b0d16',surface:'#111522',accent:'#8067f6',text:'#eef0f7'},light:{background:'#f3f5fa',surface:'#ffffff',accent:'#6b55e7',text:'#202437'}};
 const themeDialog=document.querySelector('#theme-dialog'),languageDialog=document.querySelector('#language-dialog');
@@ -21,4 +22,4 @@ document.querySelectorAll('.picker-colors input').forEach(el=>el.oninput=updateP
 document.querySelector('#apply-theme').onclick=()=>{const custom=document.querySelector('#theme-custom-enabled').checked;state.preferences.adaptability.enabled=custom;if(custom){for(const k of ['background','surface','accent','text'])state.preferences.adaptability.colors[k]=document.querySelector('#picker-'+k).value;state.preferences.theme='dark';}else{const chosen=[...document.querySelectorAll('[data-preset]')].find(x=>x.classList.contains('selected'))?.dataset.preset;state.preferences.theme=chosen==='light'?'light':'dark';state.preferences.adaptability.colors={...defaults[state.preferences.theme]};}save();draw();themeDialog.close();toast(t('saved',state));};
 document.querySelector('#reset-theme-colors').onclick=()=>{for(const k of ['background','surface','accent','text'])document.querySelector('#picker-'+k).value=defaults.dark[k];document.querySelector('#theme-custom-enabled').checked=false;document.querySelectorAll('[data-preset]').forEach(b=>b.classList.toggle('selected',b.dataset.preset==='dark'));updatePreview();};
 document.querySelectorAll('[data-set-language]').forEach(b=>b.onclick=()=>{state.preferences.language=b.dataset.setLanguage;save();draw();languageDialog.close();});
-document.querySelector('#menu').onclick=()=>document.querySelector('#sidebar').classList.toggle('open');document.querySelector('#date').textContent=new Intl.DateTimeFormat(undefined,{weekday:'short',month:'short',day:'numeric'}).format(new Date());go('overview');
+document.querySelector('#menu').onclick=()=>document.querySelector('#sidebar').classList.toggle('open');document.querySelector('#date').textContent=new Intl.DateTimeFormat(undefined,{weekday:'short',month:'short',day:'numeric'}).format(new Date());if(localStorage.getItem('studyflow.authenticated')!=='true'){location.replace('./auth.html');}else{go('overview');startOnboarding();}
