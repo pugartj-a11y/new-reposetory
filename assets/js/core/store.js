@@ -57,10 +57,15 @@ function mergeState(value) {
   }
 }
 
-function readCache(userId) {
+function readCache(id) {
   try {
-    const value = JSON.parse(localStorage.getItem(`${KEY}.${userId}`) || 'null');
-    return value && typeof value === 'object' && !Array.isArray(value) ? value : null;
+    const value = JSON.parse(localStorage.getItem(`${KEY}.${id}`) || 'null');
+    if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
+    // Accept the original cache format as well as the timestamped format.
+    if (value.state && typeof value.state === 'object' && !Array.isArray(value.state)) {
+      return { data: value.state, updatedAt: Number(value.updatedAt) || 0 };
+    }
+    return { data: value, updatedAt: 0 };
   } catch {
     return null;
   }
@@ -69,7 +74,10 @@ function readCache(userId) {
 function writeCache() {
   if (!userId) return;
   try {
-    localStorage.setItem(`${KEY}.${userId}`, JSON.stringify(state));
+    localStorage.setItem(`${KEY}.${userId}`, JSON.stringify({
+      state,
+      updatedAt: Date.now()
+    }));
   } catch (error) {
     console.warn('StudyFlow local cache could not be updated:', error);
   }
@@ -80,16 +88,33 @@ let cloudClient = null;
 let userId = null;
 let cloudReady = false;
 let saveTimer = null;
+let saveQueue = Promise.resolve();
+let saveVersion = 0;
 
-async function persistCloud() {
+async function persistCloud(snapshot, version) {
   if (!cloudReady || !cloudClient || !userId) return;
-  const { error } = await cloudClient
-    .from('studyflow_data')
-    .upsert({ user_id: userId, data: state }, { onConflict: 'user_id' });
-  if (error) throw error;
+  const payload = structuredClone(snapshot);
+  const client = cloudClient;
+  const ownerId = userId;
+
+  // Serialize writes so a slower, older request cannot overwrite a newer state.
+  const operation = saveQueue.catch(() => {}).then(async () => {
+    if (!cloudReady || cloudClient !== client || userId !== ownerId) return;
+    const { error } = await client
+      .from('studyflow_data')
+      .upsert({ user_id: ownerId, data: payload }, { onConflict: 'user_id' });
+    if (error) throw error;
+  });
+  saveQueue = operation;
+  await operation;
+  return version;
 }
 
 export async function connectStore(client) {
+  clearTimeout(saveTimer);
+  cloudReady = false;
+  saveQueue = Promise.resolve();
+
   const { data: userResult, error: userError } = await client.auth.getUser();
   if (userError) throw userError;
   const user = userResult?.user;
@@ -97,17 +122,21 @@ export async function connectStore(client) {
 
   cloudClient = client;
   userId = user.id;
-  cloudReady = false;
 
-  const { data, error } = await client
-    .from('studyflow_data')
-    .select('data')
-    .eq('user_id', userId)
-    .maybeSingle();
+  const [{ data, error }, cached] = await Promise.all([
+    client.from('studyflow_data')
+      .select('data, updated_at')
+      .eq('user_id', userId)
+      .maybeSingle()
+      .then(result => [result, null]),
+    Promise.resolve(readCache(userId))
+  ]);
   if (error) throw error;
 
-  const saved = data?.data || readCache(userId) || cloneInitial();
-  mergeState(saved);
+  const cloudTime = data?.updated_at ? Date.parse(data.updated_at) : 0;
+  const cacheIsNewer = cached && cached.updatedAt > cloudTime;
+  const selected = cacheIsNewer ? cached.data : (data?.data || cached?.data || cloneInitial());
+  mergeState(selected);
 
   const displayName = user.user_metadata?.display_name;
   if (displayName && (!state.preferences.profile.name || state.preferences.profile.name === 'Alex Morgan')) {
@@ -116,16 +145,19 @@ export async function connectStore(client) {
   if (user.email) state.preferences.profile.email = user.email;
 
   cloudReady = true;
+  saveVersion = 0;
   writeCache();
-  if (!data) await persistCloud();
+  if (!data || cacheIsNewer) await persistCloud(state, ++saveVersion);
 }
 
 export function save() {
   writeCache();
   if (!cloudReady) return;
   clearTimeout(saveTimer);
+  const version = ++saveVersion;
+  const snapshot = structuredClone(state);
   saveTimer = setTimeout(() => {
-    persistCloud().catch(error => {
+    persistCloud(snapshot, version).catch(error => {
       console.error('StudyFlow cloud save failed:', error);
     });
   }, 350);
