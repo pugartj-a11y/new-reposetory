@@ -51,7 +51,7 @@ form.addEventListener('submit', async event => {
     }
 
     const result = mode === 'register'
-      ? await client.auth.signUp({ email, password, options: { data: { display_name: name } } })
+      ? await client.auth.signUp({ email, password, options: { data: { display_name: name }, emailRedirectTo: new URL('./index.html', window.location.href).href } })
       : await client.auth.signInWithPassword({ email, password });
 
     if (result.error) throw result.error;
