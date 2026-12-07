@@ -127,8 +127,7 @@ export async function connectStore(client) {
     client.from('studyflow_data')
       .select('data, updated_at')
       .eq('user_id', userId)
-      .maybeSingle()
-      .then(result => [result, null]),
+      .maybeSingle(),
     Promise.resolve(readCache(userId))
   ]);
   if (error) throw error;
