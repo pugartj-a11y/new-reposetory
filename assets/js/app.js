@@ -40,3 +40,16 @@ async function boot(){
   }
 }
 boot();
+
+// A failed initial cloud read leaves the app usable with its per-user local cache.
+// Retry the cloud connection when the browser reports that connectivity has returned.
+window.addEventListener('online', async () => {
+  try {
+    const client = await getSupabase();
+    if (!client) return;
+    await connectStore(client);
+    draw();
+  } catch (error) {
+    console.warn('StudyFlow cloud reconnection failed; local changes remain cached:', error);
+  }
+});
