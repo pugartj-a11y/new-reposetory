@@ -10,9 +10,6 @@ create table if not exists public.studyflow_data (
     check (jsonb_typeof(data) = 'object')
 );
 
-create index if not exists studyflow_data_updated_at_idx
-  on public.studyflow_data (updated_at desc);
-
 create or replace function public.set_studyflow_updated_at()
 returns trigger
 language plpgsql
