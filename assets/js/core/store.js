@@ -66,6 +66,7 @@ function mergeState(value) {
   state.preferences.profile.email = String(state.preferences.profile.email ?? base.preferences.profile.email).slice(0, 120);
   for (const key of ['tasks', 'subjects', 'cards', 'notes']) {
     if (!Array.isArray(state[key])) state[key] = base[key];
+    else state[key] = state[key].filter(item => item && typeof item === 'object' && !Array.isArray(item));
   }
 }
 
