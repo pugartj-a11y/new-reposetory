@@ -24,6 +24,8 @@ begin
 end;
 $$;
 
+revoke all on function public.set_studyflow_updated_at() from public;
+
 drop trigger if exists studyflow_data_set_updated_at on public.studyflow_data;
 create trigger studyflow_data_set_updated_at
 before update on public.studyflow_data
@@ -50,4 +52,5 @@ to authenticated
 using ((select auth.uid()) = user_id)
 with check ((select auth.uid()) = user_id);
 
+revoke all on public.studyflow_data from anon;
 grant select, insert, update on public.studyflow_data to authenticated;
