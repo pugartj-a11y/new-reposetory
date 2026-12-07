@@ -132,10 +132,11 @@ export async function connectStore(client) {
   cloudReady = false;
   saveQueue = Promise.resolve();
 
-  const { data: userResult } = await client.auth.getUser();
+  // getSession reads the locally persisted session and keeps the app usable
+  // when the browser is temporarily offline. RLS still enforces access on the server.
   const { data: sessionResult, error: sessionError } = await client.auth.getSession();
   if (sessionError) throw sessionError;
-  const user = userResult?.user || sessionResult?.session?.user;
+  const user = sessionResult?.session?.user;
   if (!user) throw new Error('Для загрузки учебных данных необходимо войти в аккаунт.');
 
   cloudClient = client;
@@ -172,7 +173,15 @@ export async function connectStore(client) {
   cloudReady = true;
   saveVersion = 0;
   writeCache(cacheIsNewer);
-  if (!data || cacheIsNewer) await persistCloud(state, ++saveVersion);
+  if (!data || cacheIsNewer) {
+    try {
+      await persistCloud(state, ++saveVersion);
+    } catch (error) {
+      // Keep local data and let the next online reconnect retry the cloud write.
+      console.warn('StudyFlow initial cloud save failed; changes remain cached:', error);
+      writeCache(true);
+    }
+  }
 }
 
 export function save() {
