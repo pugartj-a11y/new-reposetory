@@ -9,7 +9,9 @@ A responsive study workspace built with semantic HTML, modern CSS and vanilla Ja
 - Interactive flashcards
 - Notes saved locally
 - 25-minute focus timer
-- Supabase Auth and per-user cloud sync\n- Row Level Security (RLS) for private study data\n- Browser cache for faster loading and offline continuity
+- Supabase Auth and per-user cloud sync
+- Row Level Security (RLS) for private study data
+- Browser cache for faster loading and offline continuity
 - Mobile navigation and reduced-motion support
 - GitHub Actions deployment workflow
 
@@ -23,7 +25,10 @@ The included GitHub Actions workflow deploys on pushes to `main`. In repository 
 - `index.html` — application shell
 - `assets/css/main.css` — design tokens, responsive layout and components
 - `assets/js/app.js` — application entry and navigation
-- `assets/js/core/store.js` — per-user local cache and Supabase persistence\n- `assets/js/core/supabase.js` — Supabase client\n- `assets/js/supabase-config.js` — public project URL and publishable key\n- `supabase/schema.sql` — database schema and RLS policies
+- `assets/js/core/store.js` — per-user local cache and Supabase persistence
+- `assets/js/core/supabase.js` — Supabase client
+- `assets/js/supabase-config.js` — public project URL and publishable key
+- `supabase/schema.sql` — database schema and RLS policies
 - `assets/js/core/views.js` — screen rendering
 - `assets/js/core/ui.js` — dialogs and notifications
 - `assets/js/core/timer.js` — focus timer
