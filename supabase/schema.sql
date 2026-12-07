@@ -10,9 +10,6 @@ create table if not exists public.studyflow_data (
     check (jsonb_typeof(data) = 'object')
 );
 
-create index if not exists studyflow_data_updated_at_idx
-  on public.studyflow_data (updated_at desc);
-
 create or replace function public.set_studyflow_updated_at()
 returns trigger
 language plpgsql
@@ -23,6 +20,8 @@ begin
   return new;
 end;
 $$;
+
+revoke all on function public.set_studyflow_updated_at() from public;
 
 drop trigger if exists studyflow_data_set_updated_at on public.studyflow_data;
 create trigger studyflow_data_set_updated_at
@@ -50,4 +49,5 @@ to authenticated
 using ((select auth.uid()) = user_id)
 with check ((select auth.uid()) = user_id);
 
+revoke all on public.studyflow_data from anon;
 grant select, insert, update on public.studyflow_data to authenticated;
