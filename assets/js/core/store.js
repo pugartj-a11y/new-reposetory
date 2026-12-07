@@ -115,22 +115,33 @@ export async function connectStore(client) {
   cloudReady = false;
   saveQueue = Promise.resolve();
 
-  const { data: userResult, error: userError } = await client.auth.getUser();
-  if (userError) throw userError;
-  const user = userResult?.user;
+  const { data: userResult } = await client.auth.getUser();
+  const { data: sessionResult, error: sessionError } = await client.auth.getSession();
+  if (sessionError) throw sessionError;
+  const user = userResult?.user || sessionResult?.session?.user;
   if (!user) throw new Error('Для загрузки учебных данных необходимо войти в аккаунт.');
 
   cloudClient = client;
   userId = user.id;
+  const cached = readCache(userId);
 
-  const [{ data, error }, cached] = await Promise.all([
-    client.from('studyflow_data')
+  let data = null;
+  try {
+    const result = await client.from('studyflow_data')
       .select('data, updated_at')
       .eq('user_id', userId)
-      .maybeSingle(),
-    Promise.resolve(readCache(userId))
-  ]);
-  if (error) throw error;
+      .maybeSingle();
+    if (result.error) throw result.error;
+    data = result.data;
+  } catch (error) {
+    // Keep the app usable from its per-user cache when the network is unavailable.
+    console.warn('StudyFlow cloud data could not be loaded; using the local cache:', error);
+    mergeState(cached?.data || cloneInitial());
+    if (user.email) state.preferences.profile.email = user.email;
+    cloudReady = false;
+    writeCache();
+    return;
+  }
 
   const cloudTime = data?.updated_at ? Date.parse(data.updated_at) : 0;
   const cacheIsNewer = cached && cached.updatedAt > cloudTime;
