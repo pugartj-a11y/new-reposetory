@@ -1,9 +1,9 @@
-import {state,save} from './core/store.js';
+import {state, save, connectStore} from './core/store.js';
+import {getSupabase} from './core/supabase.js';
 import {render,t} from './core/views.js';
 import {modal,toast} from './core/ui.js';
 import {start,stop,reset} from './core/timer.js';
 import {startOnboarding} from './onboarding.js';
-import {SUPABASE_URL,SUPABASE_ANON_KEY} from './supabase-config.js';
 const app=document.querySelector('#app');let view='overview';
 const defaults={dark:{background:'#0b0d16',surface:'#111522',accent:'#8067f6',text:'#eef0f7'},light:{background:'#f3f5fa',surface:'#ffffff',accent:'#6b55e7',text:'#202437'}};
 const themeDialog=document.querySelector('#theme-dialog'),languageDialog=document.querySelector('#language-dialog');
@@ -11,7 +11,7 @@ function mix(a,b){const x=h=>h.replace('#','').match(/.{2}/g).map(v=>parseInt(v,
 function applyPrefs(){const root=document.documentElement;root.lang=state.preferences.language;root.dataset.theme=state.preferences.theme;const custom=state.preferences.adaptability;if(custom.enabled){root.style.setProperty('--bg',custom.colors.background);root.style.setProperty('--surface',custom.colors.surface);root.style.setProperty('--purple',custom.colors.accent);root.style.setProperty('--text',custom.colors.text);root.style.setProperty('--surface2',mix(custom.colors.surface,custom.colors.background));root.style.setProperty('--line',mix(custom.colors.surface,custom.colors.text));}else{['--bg','--surface','--purple','--text','--surface2','--line'].forEach(k=>root.style.removeProperty(k));}document.querySelector('#current-language').textContent=state.preferences.language.toUpperCase();document.querySelector('#profile-avatar').textContent=(state.preferences.profile.name||'S').trim().charAt(0).toUpperCase();document.querySelector('#profile-name').innerHTML='';document.querySelector('#profile-name').append(document.createTextNode(state.preferences.profile.name));const small=document.createElement('small');small.id='profile-role';small.textContent=t('student',state);document.querySelector('#profile-name').append(small);document.querySelector('#streak-value').textContent='✧ '+state.streak+' days';document.querySelectorAll('[data-i18n]').forEach(el=>{const key=el.dataset.i18n;const prefix=el.textContent.match(/^[▦◈✓▤▧◷⚙]\s*/)?.[0]||'';el.textContent=prefix+t(key,state);});}
 function draw(){applyPrefs();document.querySelector('#page-name').textContent=t(view,state);document.querySelectorAll('[data-view]').forEach(b=>b.classList.toggle('active',b.dataset.view===view));app.innerHTML=render(view,state);wire();}
 function go(v){view=v;draw();document.querySelector('#sidebar').classList.remove('open');}
-function fmt(s){return String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');}
+const fmt=s=>String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
 function updatePickerLabels(){document.querySelectorAll('[data-picker-text]').forEach(el=>{const k=el.dataset.pickerText;el.textContent=t(k,state);});document.querySelectorAll('[data-top-label="theme"]').forEach(el=>el.textContent=t('theme',state));}
 function openTheme(){const p=state.preferences,colors=p.adaptability.colors;for(const k of ['background','surface','accent','text'])document.querySelector('#picker-'+k).value=colors[k]||defaults[p.theme]?.[k]||defaults.dark[k];document.querySelector('#theme-custom-enabled').checked=!!p.adaptability.enabled;document.querySelectorAll('[data-preset]').forEach(b=>b.classList.toggle('selected',b.dataset.preset===(p.adaptability.enabled?'custom':p.theme)));updatePickerLabels();updatePreview();themeDialog.showModal();}
 function updatePreview(){const c={};for(const k of ['background','surface','accent','text'])c[k]=document.querySelector('#picker-'+k).value;const p=document.querySelector('#theme-preview');p.style.background=c.surface;p.style.color=c.text;p.querySelector('button').style.background=c.accent;p.querySelector('button').style.color='#fff';}
@@ -23,4 +23,20 @@ document.querySelectorAll('.picker-colors input').forEach(el=>el.oninput=updateP
 document.querySelector('#apply-theme').onclick=()=>{const custom=document.querySelector('#theme-custom-enabled').checked;state.preferences.adaptability.enabled=custom;if(custom){for(const k of ['background','surface','accent','text'])state.preferences.adaptability.colors[k]=document.querySelector('#picker-'+k).value;state.preferences.theme='dark';}else{const chosen=[...document.querySelectorAll('[data-preset]')].find(x=>x.classList.contains('selected'))?.dataset.preset;state.preferences.theme=chosen==='light'?'light':'dark';state.preferences.adaptability.colors={...defaults[state.preferences.theme]};}save();draw();themeDialog.close();toast(t('saved',state));};
 document.querySelector('#reset-theme-colors').onclick=()=>{for(const k of ['background','surface','accent','text'])document.querySelector('#picker-'+k).value=defaults.dark[k];document.querySelector('#theme-custom-enabled').checked=false;document.querySelectorAll('[data-preset]').forEach(b=>b.classList.toggle('selected',b.dataset.preset==='dark'));updatePreview();};
 document.querySelectorAll('[data-set-language]').forEach(b=>b.onclick=()=>{state.preferences.language=b.dataset.setLanguage;save();draw();languageDialog.close();});
-document.querySelector('#menu').onclick=()=>document.querySelector('#sidebar').classList.toggle('open');document.querySelector('#date').textContent=new Intl.DateTimeFormat(undefined,{weekday:'short',month:'short',day:'numeric'}).format(new Date());async function boot(){if(!SUPABASE_URL||!SUPABASE_ANON_KEY){location.replace('./auth.html');return;}try{const {createClient}=await import('https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2/+esm');const client=createClient(SUPABASE_URL,SUPABASE_ANON_KEY);const {data,error}=await client.auth.getSession();if(error||!data.session){localStorage.removeItem('studyflow.authenticated');location.replace('./auth.html');return;}localStorage.setItem('studyflow.authenticated','true');go('overview');startOnboarding();}catch{location.replace('./auth.html');}}boot();
+document.querySelector('#menu').onclick=()=>document.querySelector('#sidebar').classList.toggle('open');
+document.querySelector('#date').textContent=new Intl.DateTimeFormat(undefined,{weekday:'short',month:'short',day:'numeric'}).format(new Date());
+async function boot(){
+  try{
+    const client=await getSupabase();
+    if(!client){location.replace('./auth.html');return;}
+    const {data,error}=await client.auth.getSession();
+    if(error||!data.session){location.replace('./auth.html');return;}
+    await connectStore(client);
+    go('overview');
+    startOnboarding();
+  }catch(error){
+    console.error('StudyFlow database initialization failed:',error);
+    location.replace('./auth.html');
+  }
+}
+boot();
