@@ -16,7 +16,7 @@ A responsive study workspace built with semantic HTML, modern CSS and vanilla Ja
 - GitHub Actions deployment workflow
 
 ## Run locally
-Open `index.html` or use VS Code Live Server.
+Serve the project over HTTP (ES modules and Supabase Auth do not work reliably from a `file://` URL). For example, use VS Code Live Server or run `python -m http.server 3000` from the repository root, then open `http://localhost:3000`.
 
 ## Deploy
 The included GitHub Actions workflow deploys on pushes to `main`. In repository Settings → Pages, select **GitHub Actions** as the source. The live URL appears in the workflow run.
