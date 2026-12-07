@@ -7,7 +7,7 @@ A responsive study workspace built with semantic HTML, modern CSS and vanilla Ja
 - Subject tracking and progress indicators
 - Task planner with completion state
 - Interactive flashcards
-- Notes saved locally
+- Notes and study progress saved per account
 - 25-minute focus timer
 - Supabase Auth and per-user cloud sync
 - Row Level Security (RLS) for private study data
@@ -33,6 +33,10 @@ The included GitHub Actions workflow deploys on pushes to `main`. In repository 
 - `assets/js/core/ui.js` — dialogs and notifications
 - `assets/js/core/timer.js` — focus timer
 - `.github/workflows/pages.yml` — deployment
+
+
+## Supabase Auth URL configuration
+After the site is deployed, open Supabase Dashboard → Authentication → URL Configuration. Set the Site URL to the deployed app URL and add the deployed app URL (including its `/**` path pattern) to Redirect URLs. For local testing, also allow the local development origin, such as `http://localhost:5500/**`. The signup flow sends the current app's `index.html` URL as its email confirmation redirect.
 
 ## Privacy and AI
 Study data is synced to the signed-in user's Supabase account and cached locally in the browser. Each user can access only their own row through Row Level Security (RLS). The browser uses a Supabase publishable key; never put a service-role or secret key in frontend code. A real AI provider is not configured. For a production AI connection, add a server-side API and keep keys in server environment variables — never in public frontend JavaScript.
