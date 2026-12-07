@@ -52,6 +52,18 @@ function mergeState(value) {
       }
     }
   };
+  // Validate persisted preferences before they reach DOM styles or locale lookups.
+  if (!['en', 'ru', 'de'].includes(state.preferences.language)) state.preferences.language = base.preferences.language;
+  if (!['dark', 'light'].includes(state.preferences.theme)) state.preferences.theme = base.preferences.theme;
+  state.preferences.adaptability.enabled = state.preferences.adaptability.enabled === true;
+  for (const key of ['background', 'surface', 'accent', 'text']) {
+    const color = state.preferences.adaptability.colors[key];
+    if (typeof color !== 'string' || !/^#[0-9a-f]{6}$/i.test(color)) {
+      state.preferences.adaptability.colors[key] = base.preferences.adaptability.colors[key];
+    }
+  }
+  state.preferences.profile.name = String(state.preferences.profile.name ?? base.preferences.profile.name).slice(0, 48);
+  state.preferences.profile.email = String(state.preferences.profile.email ?? base.preferences.profile.email).slice(0, 120);
   for (const key of ['tasks', 'subjects', 'cards', 'notes']) {
     if (!Array.isArray(state[key])) state[key] = base[key];
   }
