@@ -146,7 +146,6 @@ export async function connectStore(client) {
     return;
   }
 
-  const cloudTime = data?.updated_at ? Date.parse(data.updated_at) : 0;
   const cacheIsNewer = cached?.dirty === true;
   const selected = cacheIsNewer ? cached.data : (data?.data || cached?.data || cloneInitial());
   mergeState(selected);
