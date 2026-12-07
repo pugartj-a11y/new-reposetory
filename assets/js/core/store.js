@@ -76,7 +76,8 @@ function writeCache(dirty = true) {
   try {
     localStorage.setItem(`${KEY}.${userId}`, JSON.stringify({
       state,
-      updatedAt: Date.now()
+      updatedAt: Date.now(),
+      dirty
     }));
   } catch (error) {
     console.warn('StudyFlow local cache could not be updated:', error);
@@ -142,7 +143,6 @@ export async function connectStore(client) {
     mergeState(cached?.data || cloneInitial());
     if (user.email) state.preferences.profile.email = user.email;
     cloudReady = false;
-    writeCache();
     return;
   }
 
@@ -158,7 +158,7 @@ export async function connectStore(client) {
 
   cloudReady = true;
   saveVersion = 0;
-  writeCache();
+  writeCache(cacheIsNewer);
   if (!data || cacheIsNewer) await persistCloud(state, ++saveVersion);
 }
 
