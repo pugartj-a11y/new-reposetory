@@ -63,15 +63,15 @@ function readCache(id) {
     if (!value || typeof value !== 'object' || Array.isArray(value)) return null;
     // Accept the original cache format as well as the timestamped format.
     if (value.state && typeof value.state === 'object' && !Array.isArray(value.state)) {
-      return { data: value.state, updatedAt: Number(value.updatedAt) || 0 };
+      return { data: value.state, updatedAt: Number(value.updatedAt) || 0, dirty: value.dirty === true };
     }
-    return { data: value, updatedAt: 0 };
+    return { data: value, updatedAt: 0, dirty: false };
   } catch {
     return null;
   }
 }
 
-function writeCache() {
+function writeCache(dirty = true) {
   if (!userId) return;
   try {
     localStorage.setItem(`${KEY}.${userId}`, JSON.stringify({
@@ -107,6 +107,9 @@ async function persistCloud(snapshot, version) {
   });
   saveQueue = operation;
   await operation;
+  if (version === saveVersion && cloudClient === client && userId === ownerId) {
+    writeCache(false);
+  }
   return version;
 }
 
@@ -144,7 +147,7 @@ export async function connectStore(client) {
   }
 
   const cloudTime = data?.updated_at ? Date.parse(data.updated_at) : 0;
-  const cacheIsNewer = cached && cached.updatedAt > cloudTime;
+  const cacheIsNewer = cached?.dirty === true;
   const selected = cacheIsNewer ? cached.data : (data?.data || cached?.data || cloneInitial());
   mergeState(selected);
 
