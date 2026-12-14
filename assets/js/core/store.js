@@ -99,7 +99,7 @@ function writeCache(dirty = true) {
 
 export const state = cloneInitial();
 let cloudClient = null;
-let userId = null;
+let userId = 'local';
 let cloudReady = false;
 let saveTimer = null;
 let saveQueue = Promise.resolve();
