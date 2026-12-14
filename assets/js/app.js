@@ -59,6 +59,12 @@ window.addEventListener('online', async () => {
   try {
     const client = await getSupabase();
     if (!client) return;
+    const { data, error } = await client.auth.getSession();
+    if (error) throw error;
+    if (!data.session) {
+      const result = await client.auth.signInAnonymously();
+      if (result.error) throw result.error;
+    }
     await connectStore(client);
     draw();
   } catch (error) {
