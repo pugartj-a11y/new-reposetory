@@ -30,13 +30,25 @@ async function boot(){
     const client=await getSupabase();
     if(!client){location.replace('./auth.html');return;}
     const {data,error}=await client.auth.getSession();
-    if(error||!data.session){location.replace('./auth.html');return;}
-    await connectStore(client);
+    if(error) throw error;
+    if(!data.session){location.replace('./auth.html');return;}
+
+    // A valid auth session must not be sent back to auth.html merely because
+    // cloud persistence is temporarily unavailable. auth.html redirects valid
+    // sessions to index.html, which otherwise creates an auth/app redirect loop.
+    try{
+      await connectStore(client);
+    }catch(syncError){
+      console.error('StudyFlow cloud sync is unavailable; continuing locally:',syncError);
+      toast('Вход выполнен, но облачная синхронизация пока недоступна. Данные останутся в этом браузере.');
+    }
     go('overview');
     startOnboarding();
   }catch(error){
-    console.error('StudyFlow database initialization failed:',error);
-    location.replace('./auth.html');
+    console.error('StudyFlow initialization failed:',error);
+    go('overview');
+    startOnboarding();
+    toast('Не удалось подключиться к облаку. Приложение открыто в локальном режиме.');
   }
 }
 boot();

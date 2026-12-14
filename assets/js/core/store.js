@@ -160,7 +160,12 @@ export async function connectStore(client) {
     return;
   }
 
-  const cacheIsNewer = cached?.dirty === true;
+  // Compare local cache time with the server's updated_at timestamp.
+  // A dirty flag alone is insufficient: an old offline cache must not replace
+  // a newer cloud snapshot after reconnecting.
+  const cacheUpdatedAt = Number(cached?.updatedAt) || 0;
+  const cloudUpdatedAt = data?.updated_at ? (Date.parse(data.updated_at) || 0) : 0;
+  const cacheIsNewer = cached?.dirty === true && (!data || cacheUpdatedAt > cloudUpdatedAt);
   const selected = cacheIsNewer ? cached.data : (data?.data || cached?.data || cloneInitial());
   mergeState(selected);
 
