@@ -28,15 +28,27 @@ document.querySelector('#date').textContent=new Intl.DateTimeFormat(undefined,{w
 async function boot(){
   try{
     const client=await getSupabase();
-    if(!client){location.replace('./auth.html');return;}
-    const {data,error}=await client.auth.getSession();
-    if(error||!data.session){location.replace('./auth.html');return;}
-    await connectStore(client);
+    if(client){
+      let {data,error}=await client.auth.getSession();
+      if(error) throw error;
+      // Create an anonymous Supabase session automatically: no email, password,
+      // registration form, or login screen is shown to the user.
+      if(!data.session){
+        const result=await client.auth.signInAnonymously();
+        if(result.error) throw result.error;
+        data=result.data;
+      }
+      await connectStore(client);
+    }else{
+      console.info('Supabase is not configured; StudyFlow is running with browser-local storage.');
+    }
     go('overview');
     startOnboarding();
   }catch(error){
-    console.error('StudyFlow database initialization failed:',error);
-    location.replace('./auth.html');
+    console.error('StudyFlow initialization failed; starting in local-only mode:',error);
+    go('overview');
+    startOnboarding();
+    toast('Cloud sync is unavailable. Your changes will stay in this browser.');
   }
 }
 boot();
